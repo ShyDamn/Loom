@@ -5743,7 +5743,7 @@ public final class LoomRuntime {
     }
 
     private func canReuseMembershipBinding(_ expression: Expr, scope: LocalScope, localLimit: Int, previous: Value) -> Bool {
-        guard trust == .app, case let .bool(previous) = previous, let binding = expression.membershipBinding,
+        guard trust == .app, profiler == nil, case let .bool(previous) = previous, let binding = expression.membershipBinding,
               slots.indices.contains(binding.slot), activeSlotChanges.contains(binding.slot),
               binding.local < localLimit, scope.indices.contains(binding.local) else { return false }
         let local = scope[binding.local]
