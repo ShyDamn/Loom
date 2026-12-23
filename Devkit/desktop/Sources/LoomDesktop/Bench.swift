@@ -18,6 +18,16 @@ final class Bench: SceneStage {
         let megaCycles: Double?
         let peakMegabytes: Double
         var settled: SettledMemory?
+        let work: [FrameWork]?
+    }
+
+    struct FrameWork: Encodable {
+        let stateWrites: [String]
+        let rowUpdates: Int
+        let evaluations: Int
+        let measures: Int
+        let placements: Int
+        let arrangements: Int
     }
 
     private static let warmUp = 30
@@ -34,24 +44,38 @@ final class Bench: SceneStage {
     private var usage = Usage()
     private var report: Report?
     private var footprints: [Double] = []
+    private let counters: Bool
+    private var work: [FrameWork] = []
+    private var stateWrites: [String] = []
 
-    init(_ name: String, frames: Int, output: URL) throws {
+    init(_ name: String, frames: Int, output: URL, counters: Bool) throws {
         guard frames <= Int.max - Self.warmUp - Self.settle - SettledMemory.frames else { throw Failure("--frames is too large") }
         scenario = try .named(name)
         data = SeededData(seed: scenario.seed)
         size = scenario.size
         self.frames = frames
         self.output = output
+        self.counters = counters
         screen = try Screen(document: try scenario.document(), title: name, size: scenario.size, state: scenario.state(&data))
         screen.clock.uptime = { 0 }
     }
 
     func frame(_ scale: Double) {
         if index == 0 { (usage, began) = (Usage(), .now) }
+        let measuring = (0..<frames).contains(index)
+        let before = counters && measuring ? screen.layoutCounters() : nil
         let start = ContinuousClock.now
-        if (0..<frames).contains(index) { scenario.step(self, index) }
+        if measuring { scenario.step(self, index) }
         screen.frame(size, scale: scale, time: Double(index + Self.warmUp) / 120)
-        if (0..<frames).contains(index) { spent.append((.now - start) / .milliseconds(1)) }
+        if measuring { spent.append((.now - start) / .milliseconds(1)) }
+        if let before {
+            let after = screen.layoutCounters()
+            work.append(FrameWork(stateWrites: stateWrites, rowUpdates: after.runtime.rowUpdates - before.runtime.rowUpdates,
+                                  evaluations: after.runtime.evaluations - before.runtime.evaluations,
+                                  measures: after.measures - before.measures, placements: after.placements - before.placements,
+                                  arrangements: after.arrangements - before.arrangements))
+            stateWrites.removeAll(keepingCapacity: true)
+        }
         index += 1
         if index == frames + Self.settle { report = measured() }
         if let report {
@@ -64,7 +88,8 @@ final class Bench: SceneStage {
     private func measured() -> Report {
         let now = Usage(), system = ProcessInfo.processInfo.operatingSystemVersionString
         return Report(scenario: scenario.name, system: system, frames: frames, frameMs: spent, wallMs: (.now - began) / .milliseconds(1),
-                      processMs: (now.seconds - usage.seconds) * 1000, megaCycles: now.cycles > 0 ? Double(now.cycles - usage.cycles) / 1e6 : nil, peakMegabytes: now.peakMegabytes)
+                      processMs: (now.seconds - usage.seconds) * 1000, megaCycles: now.cycles > 0 ? Double(now.cycles - usage.cycles) / 1e6 : nil,
+                      peakMegabytes: now.peakMegabytes, work: counters ? work : nil)
     }
 
     private func finish(_ measured: Report) {
@@ -79,8 +104,15 @@ final class Bench: SceneStage {
         }
     }
 
-    func set(_ slot: String, _ value: Value, animation: Double) { screen.change(animation) { $0.set(slot, value) } }
-    func apply(_ slot: String, _ operations: [LoomListOp], animation: Double) { screen.change(animation) { _ = $0.applyListOps(slot, operations) } }
+    func set(_ slot: String, _ value: Value, animation: Double) {
+        if counters { stateWrites.append(slot) }
+        screen.change(animation) { $0.set(slot, value) }
+    }
+
+    func apply(_ slot: String, _ operations: [LoomListOp], animation: Double) {
+        if counters { stateWrites.append(slot) }
+        screen.change(animation) { _ = $0.applyListOps(slot, operations) }
+    }
     func count(_ slot: String) -> Int { screen.count(slot) }
     func wheel(_ dy: Double, dx: Double, phase: Int64, at point: CGPoint) { screen.scroll(point, dx: dx, dy: dy, precise: true) }
     func hover(at point: CGPoint) { screen.move(point, held: false) }

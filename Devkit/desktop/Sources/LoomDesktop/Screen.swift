@@ -164,6 +164,10 @@ final class Screen: LoomRuntimeDelegate, LoomFrameDriver {
         body(runtime)
     }
 
+    func layoutCounters() -> (runtime: LoomRuntime.Stats, measures: Int, placements: Int, arrangements: Int) {
+        (runtime.stats, session.engine.measureCount, session.engine.placeCount, session.engine.arrangeCount)
+    }
+
     func count(_ slot: String) -> Int { runtime.value(of: slot)?.asList?.count ?? 0 }
 
     private static func palette(_ options: Options, mockTheme: String?) throws -> Palette {

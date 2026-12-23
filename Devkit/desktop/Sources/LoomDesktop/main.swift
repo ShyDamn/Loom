@@ -112,7 +112,7 @@ do {
     if let name = options.bench {
         #if LOOM_CAPTURE
         guard let report = options.report else { throw Failure("--bench needs --json") }
-        let bench = try Bench(name, frames: options.frames, output: report)
+        let bench = try Bench(name, frames: options.frames, output: report, counters: options.benchCounters)
         Desktop.draw = bench.frame
         screen = bench.screen
         #else
