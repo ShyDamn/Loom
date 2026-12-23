@@ -1526,9 +1526,11 @@ public final class LoomRuntime {
 
     private var changedSlots = SlotSet()
     private var activeSlotChanges = SlotSet()
+    private var membershipIndexes: [Int: IntegerMembershipIndex] = [:]
 
     private func noteChangedSlot(_ slot: Int) {
         actionEffects &+= 1
+        if !membershipIndexes.isEmpty { membershipIndexes.removeValue(forKey: slot) }
         var set = SlotSet()
         swap(&set, &changedSlots)
         set.insert(slot)
@@ -4581,6 +4583,7 @@ public final class LoomRuntime {
             lazyRowRetirementChanges?.slots.formUnion(changed)
             update(root, changed: changed, localsChanged: false)
             runSelectors(changed)
+            if !membershipIndexes.isEmpty { membershipIndexes.removeAll(keepingCapacity: true) }
             activeSlotChanges = outerChanges
             discardParkedLazyRows(reading: changed)
             if hasFlushListOps {
@@ -5698,6 +5701,8 @@ public final class LoomRuntime {
             case let .expr(x):
                 let ex = exprs[Int(x)]
                 if initial || refreshing || (redo && localAffected(ex, x)) || changed.map({ affected(ex, x, $0) }) ?? true {
+                    if !initial && !refreshing && !redo,
+                       canReuseMembershipBinding(ex, scope: scope, localLimit: base + i, previous: v) { continue }
                     scope.setCount(base + i)
                     v = eval(x, scope)
                 }
@@ -5713,6 +5718,47 @@ public final class LoomRuntime {
         }
         scope.setCount(base + node.props.count)
         return rebound
+    }
+
+    private enum IntegerMembershipIndex {
+        case unavailable
+        case keys(Set<Int>)
+
+        init(_ value: Value) {
+            guard case let .list(items) = value, items.count <= 512 else {
+                self = .unavailable
+                return
+            }
+            var keys = Set<Int>()
+            keys.reserveCapacity(items.count)
+            for item in items {
+                guard case let .int(key) = item else {
+                    self = .unavailable
+                    return
+                }
+                keys.insert(key)
+            }
+            self = .keys(keys)
+        }
+    }
+
+    private func canReuseMembershipBinding(_ expression: Expr, scope: LocalScope, localLimit: Int, previous: Value) -> Bool {
+        guard trust == .app, case let .bool(previous) = previous, let binding = expression.membershipBinding,
+              slots.indices.contains(binding.slot), activeSlotChanges.contains(binding.slot),
+              binding.local < localLimit, scope.indices.contains(binding.local) else { return false }
+        let local = scope[binding.local]
+        let key: Value
+        if let field = binding.field {
+            key = field.read(value: local) ?? .null
+        } else {
+            key = local
+        }
+        guard case let .int(id) = key else { return false }
+        if membershipIndexes[binding.slot] == nil {
+            membershipIndexes[binding.slot] = IntegerMembershipIndex(slots[binding.slot])
+        }
+        guard case let .keys(keys)? = membershipIndexes[binding.slot] else { return false }
+        return keys.contains(id) == previous
     }
 
     private func notePendingChanged(_ e: Element) {

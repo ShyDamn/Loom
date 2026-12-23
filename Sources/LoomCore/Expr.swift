@@ -254,6 +254,19 @@ public struct Expr: Hashable {
         }
     }
 
+    var membershipBinding: (slot: Int, local: Int, field: LoomFieldSite?)? {
+        guard (3...4).contains(code.count), case let .slot(slot) = code[0],
+              code.last == .call(.contains, 2) else { return nil }
+        var index = 1
+        let end = code.count - 1
+        guard let key = Self.operand(code, &index, end), index == end else { return nil }
+        switch key {
+        case let .local(local): return (Int(slot), local, nil)
+        case let .localField(local, field): return (Int(slot), local, field)
+        default: return nil
+        }
+    }
+
     public init(code: [Instr]) {
         self.code = code
         var deps = SlotSet()
