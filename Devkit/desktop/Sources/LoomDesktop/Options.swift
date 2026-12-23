@@ -20,7 +20,7 @@ struct Options {
                        [--preedit text[@start,end]] [--commit text] [--drag x,y,path[,path]] [--drop x,y,path[,path]]
                        [--select x,y,x,y,clicks] [--swipe x,y,dx] [--pinch x,y,scale] [--wait seconds] [--glass gpui|flat]
                        [--mouse-down x,y] [--mouse-drag x,y] [--mouse-up x,y]
-                       [--bench scenario --json out.json] [--frames 240]
+                       [--bench scenario --json out.json] [--frames 240] [--counters]
     """
 
     let screen: URL?
@@ -42,6 +42,7 @@ struct Options {
     var glass: GlassBackend?
     var report: URL?
     var frames = 240
+    var benchCounters = false
     var background: String?
     var title: String?
     let home: Bool
@@ -98,6 +99,10 @@ struct Options {
             if argument == "--help" { throw HelpRequested() }
             if argument == "--verbose" {
                 verbose = true
+                continue
+            }
+            if argument == "--counters" {
+                benchCounters = true
                 continue
             }
             guard let value = rest.popFirst() else { throw Failure("\(argument) needs a value\n" + Self.usage) }
