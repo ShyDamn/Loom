@@ -1,8 +1,8 @@
-name: Package instrumented LoomDesktop on Windows
+name: Package the instrumented Windows baseline
 
 on:
   push:
-    branches: [verify/chat-selection-artifacts]
+    branches: [verify/chat-selection-baseline-retry]
 
 permissions:
   contents: read
@@ -10,19 +10,11 @@ permissions:
 jobs:
   package:
     runs-on: windows-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: baseline
-            revision: f9de8ebeda1324c07d8a9dcbeb126d9921ed22c4
-          - name: candidate
-            revision: 8d8f762d9b7596d5d9df57a3647f6542897cba7f
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ matrix.revision }}
+          ref: f9de8ebeda1324c07d8a9dcbeb126d9921ed22c4
           persist-credentials: false
       - uses: ./.github/actions/setup-ffmpeg
       - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
@@ -35,7 +27,7 @@ jobs:
         run: ./package.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: LoomDesktop-windows-${{ matrix.name }}
+          name: LoomDesktop-windows-baseline
           path: Devkit/desktop/dist/LoomDesktop/
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
