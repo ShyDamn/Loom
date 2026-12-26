@@ -1,8 +1,8 @@
-name: Package the instrumented Windows baseline
+name: Package current upstream LoomDesktop on Windows
 
 on:
   push:
-    branches: [verify/chat-selection-baseline-retry]
+    branches: [verify/chat-selection-upstream]
 
 permissions:
   contents: read
@@ -14,7 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: f9de8ebeda1324c07d8a9dcbeb126d9921ed22c4
+          repository: TelegramMessenger/Loom
+          ref: 1795295cfe6e12752c6ee310cfcae66fcb7ba33c
           persist-credentials: false
       - uses: ./.github/actions/setup-ffmpeg
       - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257
@@ -27,7 +28,7 @@ jobs:
         run: ./package.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: LoomDesktop-windows-baseline
+          name: LoomDesktop-windows-upstream-1795295
           path: Devkit/desktop/dist/LoomDesktop/
           if-no-files-found: error
           retention-days: 3
